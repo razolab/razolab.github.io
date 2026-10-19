@@ -593,6 +593,15 @@ const STOCK_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSq6ej1Sc
 //  ⚙️ CONFIG : URL CSV publiée de l'onglet "CODES PARRAIN"
 //  (colonnes : Code | Parrain | Crédits restants)
 // ═══════════════════════════════════════════
+const CREDITS_API = "https://script.google.com/macros/s/AKfycbxDr90pshNRRB_x5RoBW7mNFuCglzsY_ifwOu5CXkuG_zk1vY1iG6iwU0AvrUyi6ALEYg/exec";
+let _creditsDeduits = {};
+function deduireCredits(ref, code, qty){
+  if(!code || !qty || _creditsDeduits[ref]) return;
+  _creditsDeduits[ref] = true;
+  for(let i=0;i<qty;i++){
+    try{ fetch(CREDITS_API+'?code='+encodeURIComponent(code), {mode:'no-cors'}).catch(()=>{}); }catch(e){}
+  }
+}
 const CODES_PARRAIN_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSq6ej1Sc6STdCUzqXwScjIPyqY-v9a5oXW5SBKgPA11TLCpYoRVAyRIO8ZBv7JgsugECKXx71vBOtr/pub?gid=1254980783&single=true&output=csv";
 
 // Codes parrain chargés dynamiquement { CODE: {parrain, credits} }
@@ -1149,7 +1158,11 @@ function goScreen(name){
   window.scrollTo(0,0);
   if(name==='cart')renderCart();
   if(name==='tarifs')renderTarifs();
-  if(name==='delivery')onPaysChange();
+  if(name==='delivery'){
+    onPaysChange();
+    // Relit les crédits parrain à chaque arrivée sur l'écran livraison (toujours à jour)
+    loadCodesParrain().then(()=>{ const el=document.getElementById('in-code-merci'); if(el && el.value.trim()) checkCodeMerci(); });
+  }
   updateBottomBar();
 }
 
@@ -1346,6 +1359,7 @@ function confirmOrder(){
   // 📋 Enregistrement automatique dans le Google Sheet — dès la confirmation,
   // que le client envoie ensuite son récap ou non
   enregistrerCommande(payload);
+  if(merciActif) deduireCredits(ref, merciCodeActif, merciQty);
 
   // ─── Récap texte lisible (pour Option 2 : message pré-rempli) ───
   let lignes='';
