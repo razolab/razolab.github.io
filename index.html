@@ -768,7 +768,7 @@ const FREE_SHIP = 150;
 //  Pour changer un code : renomme la clé (ex: "RAZO10" → "RAZO15")
 // ═══════════════════════════════════════════
 const PROMOS = {
-  "RENTREE2026": { type:"pct", val:10, label:"-10 %" },
+  "BLACKFRIDAY": { type:"pct", val:20, label:"-20 %", min:100, exclusif:true, fin:"2026-11-30T23:59:59+01:00" },
   "FIDELE20":    { type:"eur", val:20, label:"-20 €" },
 };
 let promoActif = null; // { code, type, val, label } — 1 seul actif, saisi dans le panier
@@ -1051,9 +1051,15 @@ function cartQty(i,delta){
 
 function subtotal(){return cart.reduce((s,it)=>s+it.price,0);}
 
-// Remise du code panier (RENTREE2026 / FIDELE20) seule
+// Remise du code panier (BLACKFRIDAY / FIDELE20) seule
+function promoActive(){
+  if(!promoActif) return false;
+  if(promoActif.fin && Date.now() > new Date(promoActif.fin).getTime()) return false;
+  if(promoActif.min && subtotal() < promoActif.min) return false;
+  return true;
+}
 function remisePanier(){
-  if(!promoActif) return 0;
+  if(!promoActive()) return 0;
   var st = subtotal();
   var r = promoActif.type==="pct" ? st*promoActif.val/100 : promoActif.val;
   return Math.min(r, st);
@@ -1062,6 +1068,7 @@ function remisePanier(){
 function remiseBonus(){
   var st = subtotal();
   var r = 0;
+  if(promoActive() && promoActif.exclusif) return 0; // code non cumulable avec le parrainage
   if(bonusActif){ r += bonusActif.type==="pct" ? st*bonusActif.val/100 : bonusActif.val; }
   if(merciActif){ r += MERCI_VAL * merciQty; }
   return Math.min(r, st);
@@ -1090,7 +1097,12 @@ function appliquerPromo(){
   var msg   = document.getElementById('promo-msg');
   var code  = champ.value.trim().toUpperCase();
   if(!code){ promoActif=null; msg.textContent=''; msg.className='promo-msg'; renderCart(); updateBottomBar(); return; }
-  if(PROMOS[code]){
+  if(PROMOS[code] && PROMOS[code].fin && Date.now() > new Date(PROMOS[code].fin).getTime()){
+    promoActif = null;
+    msg.textContent = '❌ Code expiré';
+    msg.className = 'promo-msg ko';
+    if(tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+  } else if(PROMOS[code]){
     promoActif = Object.assign({code:code}, PROMOS[code]);
     msg.textContent = '✅ Code appliqué : '+promoActif.label;
     msg.className = 'promo-msg ok';
@@ -1132,6 +1144,13 @@ function renderCart(){
       </div>
     </div>`).join('');
   document.getElementById('sum-subtotal').textContent=subtotal().toFixed(2)+' €';
+  if(promoActif && promoActif.min){
+    const pm=document.getElementById('promo-msg');
+    if(pm){
+      if(promoActive()){ pm.textContent='✅ Code appliqué : '+promoActif.label+(promoActif.exclusif?' (non cumulable avec le parrainage)':''); pm.className='promo-msg ok'; }
+      else { pm.textContent='⏳ Code '+promoActif.code+' actif dès '+promoActif.min+' € d\'achat — il te manque '+(promoActif.min-subtotal()).toFixed(2)+' €'; pm.className='promo-msg ko'; }
+    }
+  }
   const rRow=document.getElementById('sum-remise-row');
   if(remisePanier()>0){
     rRow.style.display='flex';
@@ -1299,6 +1318,11 @@ function validateDelivery(){
   if(!name||!email||!phone||!relay){
     if(tg?.HapticFeedback)tg.HapticFeedback.notificationOccurred('error');
     alert('Merci de remplir tous les champs de livraison.');return;
+  }
+  if(promoActive() && promoActif.exclusif && (parrainCode || merciCode)){
+    if(tg?.HapticFeedback)tg.HapticFeedback.notificationOccurred('error');
+    alert("Le code "+promoActif.code+" n'est pas cumulable avec le parrainage.\n\nRetire le code parrainage / récompense parrain, ou retire le code "+promoActif.code+" du panier.");
+    return;
   }
   window._order={name,email,phone,relay,pays,parrainPseudo,parrainCode,merciCode,merciQty};
   // Code filleul (PARRAINAGE10) — cumulable avec le code panier
