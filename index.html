@@ -91,6 +91,10 @@ input::placeholder{color:var(--txt-faint);}
 .prod-card.show{display:block;animation:fade .3s;}
 .prod-card-name{font-size:16px;font-weight:700;margin-bottom:4px;}
 .prod-card-cat{font-size:11px;color:var(--txt-dim);margin-bottom:12px;}
+.offre-banner{margin:0 0 14px;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,rgba(157,255,26,.10),rgba(0,224,255,.08));border:1.5px solid var(--green);cursor:pointer;}
+.offre-banner .ob-titre{font-size:15px;font-weight:800;color:var(--green);letter-spacing:.3px;margin-bottom:6px;}
+.offre-banner .ob-ligne{font-size:13px;line-height:1.55;color:var(--txt);}
+.offre-banner .ob-fin{font-size:11px;color:var(--txt-dim);margin-top:6px;}
 .prod-price-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.04);}
 .prod-price-label{font-size:13px;color:var(--txt-dim);}
 .prod-price-val{font-size:15px;font-weight:700;}
@@ -246,6 +250,7 @@ input::placeholder{color:var(--txt-faint);}
 
   <!-- ══ SCREEN: HOME ══ -->
   <div class="screen active" id="screen-home">
+    <div id="offre-banner" class="offre-banner" style="display:none;" onclick="goScreen('catalogue')"></div>
     <div class="home-menu">
       <button class="menu-btn" onclick="goScreen('catalogue')">
         <span class="menu-btn-icon">🧪</span>
@@ -381,6 +386,7 @@ input::placeholder{color:var(--txt-faint);}
       <div class="sum-row"><span class="sum-label">Sous-total</span><span class="sum-val" id="sum-subtotal"></span></div>
       <div class="sum-row" id="sum-remise-row" style="display:none;"><span class="sum-label" id="sum-remise-label">Remise</span><span class="sum-val green" id="sum-remise"></span></div>
       <div class="sum-row" id="sum-bonus-row" style="display:none;"><span class="sum-label" id="sum-bonus-label">Bonus</span><span class="sum-val green" id="sum-bonus"></span></div>
+      <div class="sum-row" id="sum-offre-row" style="display:none;"><span class="sum-label">🎄 Offre GHK-Cu</span><span class="sum-val green" id="sum-offre"></span></div>
       <div class="sum-row"><span class="sum-label">Livraison</span><span class="sum-val" id="sum-shipping"></span></div>
       <div class="sum-row total"><span>Total</span><span class="sum-val green" id="sum-total"></span></div>
     </div>
@@ -488,6 +494,7 @@ input::placeholder{color:var(--txt-faint);}
       <div class="sum-row"><span class="sum-label">Sous-total</span><span class="sum-val" id="pay-subtotal"></span></div>
       <div class="sum-row" id="pay-remise-row" style="display:none;"><span class="sum-label" id="pay-remise-label">Remise</span><span class="sum-val green" id="pay-remise"></span></div>
       <div class="sum-row" id="pay-bonus-row" style="display:none;"><span class="sum-label" id="pay-bonus-label">Bonus</span><span class="sum-val green" id="pay-bonus"></span></div>
+      <div class="sum-row" id="pay-offre-row" style="display:none;"><span class="sum-label">🎄 Offre GHK-Cu</span><span class="sum-val green" id="pay-offre"></span></div>
       <div class="sum-row"><span class="sum-label">Livraison</span><span class="sum-val" id="pay-shipping"></span></div>
       <div class="sum-row total"><span>Total à régler</span><span class="sum-val green" id="pay-total"></span></div>
     </div>
@@ -768,9 +775,54 @@ const FREE_SHIP = 150;
 //  Pour changer un code : renomme la clé (ex: "RAZO10" → "RAZO15")
 // ═══════════════════════════════════════════
 const PROMOS = {
-  "BLACKFRIDAY": { type:"pct", val:20, label:"-20 %", min:100, exclusif:true, fin:"2026-11-30T23:59:59+01:00" },
   "FIDELE20":    { type:"eur", val:20, label:"-20 €" },
 };
+// ═══════════════════════════════════════════
+//  🎄 OFFRE GHK-Cu (automatique, sur les fioles à l'unité)
+//  2e fiole à -50 %  ·  3 fioles = 2 payées (1 offerte)
+//  Pour l'arrêter : supprime les codes ou change la date "fin"
+// ═══════════════════════════════════════════
+const OFFRE_CU = { codes:["CU50","CU100"], fin:"2026-12-20T23:59:59+01:00" };
+function offreCuActive(){ return Date.now() <= new Date(OFFRE_CU.fin).getTime(); }
+// ═══════════════════════════════════════════
+//  📣 BANDEAU D'OFFRE (page d'accueil)
+//  À modifier à chaque nouvelle offre : titre, lignes, fin.
+//  Pour le masquer : mets actif:false (ou laisse la date "fin" passer).
+// ═══════════════════════════════════════════
+const OFFRE_BANNER = {
+  actif: true,
+  titre: "🎄 OFFRE NOËL — GHK-Cu",
+  lignes: [
+    "GHK-Cu 50mg & 100mg",
+    "• 2ᵉ fiole à <strong>-50 %</strong>",
+    "• 3 fioles = <strong>1 offerte</strong> (2 payées)",
+    "Appliqué automatiquement au panier, sur les fioles à l'unité."
+  ],
+  fin: "2026-12-20T23:59:59+01:00",
+  finLabel: "Jusqu'au 20 décembre"
+};
+function afficherOffreBanner(){
+  var el = document.getElementById('offre-banner');
+  if(!el) return;
+  var b = OFFRE_BANNER;
+  if(!b.actif || Date.now() > new Date(b.fin).getTime()){ el.style.display='none'; return; }
+  el.innerHTML = '<div class="ob-titre">'+b.titre+'</div>'
+    + b.lignes.map(function(l){ return '<div class="ob-ligne">'+l+'</div>'; }).join('')
+    + '<div class="ob-fin">⏳ '+b.finLabel+'</div>';
+  el.style.display='block';
+}
+function offreCuPourCode(code){ return OFFRE_CU.codes.indexOf(code)>=0 && offreCuActive(); }
+function remiseOffre(){
+  if(!offreCuActive()) return 0;
+  var r = 0;
+  OFFRE_CU.codes.forEach(function(code){
+    var q = cart.reduce(function(s,it){ return s + ((it.type==='prod' && it.code===code && it.pack==='1 fiole') ? (it.qty||1) : 0); },0);
+    var unit = PRODUCTS[code] ? PRODUCTS[code].p1 : 0;
+    r += Math.floor(q/3)*unit;            // 3 fioles : 1 offerte
+    if(q%3===2) r += unit*0.5;            // 2e fiole à -50 %
+  });
+  return r;
+}
 let promoActif = null; // { code, type, val, label } — 1 seul actif, saisi dans le panier
 
 // Code filleul (parrainé) — toujours cumulable avec le code panier, 1 seul usage
@@ -836,7 +888,7 @@ function onCatChange(){
     const enRupture=isRupture(code);
     const o=document.createElement('option');
     o.value=code;
-    o.textContent=PRODUCTS[code].nom + (enRupture?'  — ⛔ RUPTURE':'');
+    o.textContent=PRODUCTS[code].nom + (enRupture?'  — ⛔ RUPTURE':(offreCuPourCode(code)?'  — 🎄 OFFRE':''));
     if(enRupture){o.disabled=true;o.style.color='#666';}
     selMol.appendChild(o);
   });
@@ -868,6 +920,9 @@ function onMolChange(){
   ph+=`<div class="prod-price-row"><span class="prod-price-label">1 fiole</span><span class="prod-price-val">${p.p1} €</span></div>`;
   if(p.p5) ph+=`<div class="prod-price-row"><span class="prod-price-label">Lot × 5</span><span class="prod-price-val">${p.p5} €</span></div>`;
   if(p.p10) ph+=`<div class="prod-price-row"><span class="prod-price-label">Lot × 10</span><span class="prod-price-val green">${p.p10} €</span></div>`;
+  if(offreCuPourCode(code)){
+    ph+=`<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(157,255,26,.08);border:1px solid var(--green);font-size:13px;line-height:1.5;"><strong style="color:var(--green);">🎄 OFFRE NOËL</strong><br>2ᵉ fiole à <strong>-50 %</strong><br>3 fioles = <strong>1 offerte</strong> (2 payées)<br><span style="color:var(--txt-dim);font-size:11px;">Sur les fioles à l'unité · jusqu'au 20 décembre</span></div>`;
+  }
   document.getElementById('pc-prices').innerHTML=ph;
   document.getElementById('prod-card').classList.add('show');
 }
@@ -1051,7 +1106,7 @@ function cartQty(i,delta){
 
 function subtotal(){return cart.reduce((s,it)=>s+it.price,0);}
 
-// Remise du code panier (BLACKFRIDAY / FIDELE20) seule
+// Remise du code panier (FIDELE20) seule
 function promoActive(){
   if(!promoActif) return false;
   if(promoActif.fin && Date.now() > new Date(promoActif.fin).getTime()) return false;
@@ -1083,7 +1138,7 @@ function libelleBonus(){
 // Remise totale = panier + bonus, plafonnée au sous-total (jamais négatif)
 function remise(){
   var st = subtotal();
-  return Math.min(remisePanier() + remiseBonus(), st);
+  return Math.min(remisePanier() + remiseBonus() + remiseOffre(), st);
 }
 // Sous-total après remise (sert de base au port offert)
 function sousTotalRemise(){return subtotal()-remise();}
@@ -1163,6 +1218,11 @@ function renderCart(){
     document.getElementById('sum-bonus-label').textContent='Bonus ('+libelleBonus()+')';
     document.getElementById('sum-bonus').textContent='− '+remiseBonus().toFixed(2)+' €';
   } else { bRow.style.display='none'; }
+  const oRow=document.getElementById('sum-offre-row');
+  if(remiseOffre()>0){
+    oRow.style.display='flex';
+    document.getElementById('sum-offre').textContent='− '+remiseOffre().toFixed(2)+' €';
+  } else { oRow.style.display='none'; }
   document.getElementById('sum-shipping').textContent=shipping()===0?'OFFERTE ✅':shipping().toFixed(2)+' €';
   document.getElementById('sum-total').textContent=total().toFixed(2)+' €';
   sum.style.display='block';
@@ -1197,7 +1257,7 @@ function renderTarifs(){
       const p=PRODUCTS[code];
       const rupt=isRupture(code);
       html+=`<div class="tarif-row${rupt?' rupture':''}">
-        <span class="tarif-name">${p.nom}${rupt?'<span class="rupt-tag">RUPTURE</span>':''}</span>
+        <span class="tarif-name">${p.nom}${rupt?'<span class="rupt-tag">RUPTURE</span>':''}${offreCuPourCode(code)&&!rupt?'<span style="font-size:10px;color:var(--green);font-weight:700;margin-left:6px;">🎄 OFFRE</span>':''}</span>
         <span class="tarif-p">${p.p1}€</span>
         <span class="tarif-p">${p.p5?p.p5+'€':'—'}</span>
         <span class="tarif-p big">${p.p10?p.p10+'€':'—'}</span>
@@ -1255,6 +1315,11 @@ function updateBottomBar(){
       document.getElementById('pay-bonus-label').textContent='Bonus ('+libelleBonus()+')';
       document.getElementById('pay-bonus').textContent='− '+remiseBonus().toFixed(2)+' €';
     } else { payB.style.display='none'; }
+    const payO=document.getElementById('pay-offre-row');
+    if(remiseOffre()>0){
+      payO.style.display='flex';
+      document.getElementById('pay-offre').textContent='− '+remiseOffre().toFixed(2)+' €';
+    } else { payO.style.display='none'; }
     document.getElementById('pay-shipping').textContent=shipping()===0?'OFFERTE ✅':shipping().toFixed(2)+' €';
     document.getElementById('pay-total').textContent=total().toFixed(2)+' €';
     inner.innerHTML=`<button class="cta-btn full" onclick="confirmOrder()">Valider la commande →</button>`;
@@ -1375,6 +1440,7 @@ function confirmOrder(){
     merci: merciActif ? {code:merciCodeActif, qty:merciQty} : null,
     remisePanier: remisePanier(),
     remiseBonus: remiseBonus(),
+    remiseOffre: remiseOffre(),
     remise: remise(),
     shipping:shipping(), total:total(),
     parrainPseudo: o.parrainPseudo || '',
@@ -1408,7 +1474,7 @@ Adresse : ${o.relay}
 Pays : ${o.pays || 'France'}
 ${o.parrainPseudo ? '🎁 Parrainé par : '+o.parrainPseudo+'\n' : ''}
 🚚 Livraison : ${modeLivraison==='domicile'?'Domicile':'Point Relais / Locker'} (${paysLivraison})
-💳 Paiement : Virement${promoActif ? '\n🎟️ Code promo : '+promoActif.code+' ('+promoActif.label+') → −'+remisePanier().toFixed(2)+'€' : ''}${bonusActif ? '\n🎁 Code parrainage : '+bonusActif.code+' → −'+((bonusActif.type==='pct'?subtotal()*bonusActif.val/100:bonusActif.val)).toFixed(2)+'€' : ''}${merciActif ? '\n⭐ Récompense parrain : '+merciCodeActif+' ×'+merciQty+' filleul(s) → −'+(MERCI_VAL*merciQty).toFixed(2)+'€' : ''}
+💳 Paiement : Virement${promoActif ? '\n🎟️ Code promo : '+promoActif.code+' ('+promoActif.label+') → −'+remisePanier().toFixed(2)+'€' : ''}${bonusActif ? '\n🎁 Code parrainage : '+bonusActif.code+' → −'+((bonusActif.type==='pct'?subtotal()*bonusActif.val/100:bonusActif.val)).toFixed(2)+'€' : ''}${merciActif ? '\n⭐ Récompense parrain : '+merciCodeActif+' ×'+merciQty+' filleul(s) → −'+(MERCI_VAL*merciQty).toFixed(2)+'€' : ''}${remiseOffre()>0 ? '\n🎄 Offre GHK-Cu → −'+remiseOffre().toFixed(2)+'€' : ''}
 💰 TOTAL : ${total().toFixed(2)}€
 
 ━━━━━━━━━━━━━━━
@@ -1475,6 +1541,7 @@ function contactSAV(){
 
 // ═══════════════════════════════════════════
 initCatalogue();
+afficherOffreBanner();
 updateBottomBar();
 
 // Charge le stock depuis le Google Sheet au démarrage
