@@ -1086,6 +1086,60 @@ function showAddedToast(){
   window._toastTimer=setTimeout(()=>t.classList.remove('show'),3500);
 }
 
+// ═══════════════════════════════════════════
+//  🧰 RAPPEL KIT — évite de commander des fioles sans eau ni seringues
+//  Se déclenche si le panier contient des fioles mais aucun kit / eau bactériostatique.
+// ═══════════════════════════════════════════
+const KITS_RAPPEL = ["KIT3","KIT10"];            // kits proposés dans le rappel
+const CODES_EAU   = ["KIT3","KIT10","BA3","BA10"]; // si l'un d'eux est au panier, pas de rappel
+let _kitIgnore = false;                          // "Continuer sans kit" choisi : on ne redemande pas
+function manqueKit(){
+  if(!cart.some(function(it){ return it.type==='prod'; })) return false;
+  return !cart.some(function(it){ return it.type==='acc' && CODES_EAU.indexOf(it.code)>=0; });
+}
+function ajouterKit(code){
+  var a = ACCESSORIES.find(function(x){ return x.code===code; });
+  if(!a || isRuptureAcc(code)) return;
+  var found = cart.find(function(it){ return it.type==='acc' && it.code===code; });
+  if(found){ found.qty+=1; found.price+=a.price; }
+  else { cart.push({type:'acc',code:a.code,nom:a.nom,unit:a.price,qty:1,price:a.price}); }
+  if(tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+  fermerModalKit(); renderCart(); updateBottomBar();
+}
+function boutonsKit(){
+  return KITS_RAPPEL.map(function(code){
+    var a = ACCESSORIES.find(function(x){ return x.code===code; });
+    if(!a || isRuptureAcc(code)) return '';
+    return '<button class="cta-btn" style="width:100%;margin-top:8px;" onclick="ajouterKit(\''+code+'\')">+ '+a.nom+' — '+a.price+' €<br><span style="font-size:11px;font-weight:400;opacity:.8;">'+(ACC_DETAIL[code]||'')+'</span></button>';
+  }).join('');
+}
+function rappelKitHtml(){
+  if(!manqueKit()) return '';
+  return '<div style="margin:0 0 12px;padding:12px 14px;border-radius:12px;background:rgba(255,153,0,.10);border:1.5px solid #ff9900;font-size:13px;line-height:1.5;">'
+    + '<strong style="color:#ff9900;">⚠️ Pas de kit dans ton panier</strong><br>'
+    + 'Une fiole se reconstitue avec de l\'<strong>eau bactériostatique</strong> et des <strong>seringues</strong>. Sans ça, tu ne peux pas la préparer.'
+    + boutonsKit() + '</div>';
+}
+function afficherModalKit(){
+  fermerModalKit();
+  var m = document.createElement('div');
+  m.id = 'modal-kit';
+  m.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:20px;';
+  m.innerHTML = '<div style="background:#111827;border:1.5px solid #ff9900;border-radius:16px;padding:20px;max-width:360px;width:100%;color:var(--txt);">'
+    + '<div style="font-size:17px;font-weight:800;margin-bottom:8px;">🧰 Tu as pensé au kit ?</div>'
+    + '<div style="font-size:13px;line-height:1.55;color:var(--txt-dim);">Ton panier contient des fioles mais ni eau bactériostatique ni seringues. Sans ça, impossible de les préparer.</div>'
+    + boutonsKit()
+    + '<button style="width:100%;margin-top:12px;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:transparent;color:var(--txt);font-size:13px;" onclick="continuerSansKit()">J\'ai déjà mon matériel — continuer</button>'
+    + '</div>';
+  document.body.appendChild(m);
+}
+function fermerModalKit(){ var m=document.getElementById('modal-kit'); if(m) m.remove(); }
+function continuerSansKit(){ _kitIgnore = true; fermerModalKit(); goScreen('delivery'); }
+function verifierKitPuisContinuer(){
+  if(manqueKit() && !_kitIgnore){ afficherModalKit(); return; }
+  goScreen('delivery');
+}
+
 function delCartItem(i){cart.splice(i,1);renderCart();updateBottomBar();}
 
 // Ajuste la quantité d'une ligne du panier (supprime si 0)
@@ -1182,7 +1236,7 @@ function renderCart(){
     return;
   }
   if(promoBox) promoBox.style.display='block';
-  box.innerHTML=cart.map((it,i)=>`
+  box.innerHTML=rappelKitHtml()+cart.map((it,i)=>`
     <div class="cart-item">
       <div class="cart-item-info">
         <div class="cart-item-name">${it.nom}</div>
@@ -1296,7 +1350,7 @@ function updateBottomBar(){
         <div class="cart-count">${cart.length} article${cart.length>1?'s':''}</div>
         <div class="cart-total">${total().toFixed(2)} €</div>
       </div>
-      <button class="cta-btn" onclick="goScreen('${active==='screen-catalogue'?'cart':'delivery'}')">${active==='screen-catalogue'?'Voir panier':'Commander'} →</button>`;
+      <button class="cta-btn" onclick="${active==='screen-catalogue'?"goScreen('cart')":'verifierKitPuisContinuer()'}">${active==='screen-catalogue'?'Voir panier':'Commander'} →</button>`;
   }
   else if(active==='screen-delivery'){
     inner.innerHTML=`<button class="cta-btn full" onclick="validateDelivery()">Continuer vers paiement →</button>`;
